@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Archive, ArchiveRestore, Check, Monitor, Moon, Plus, Star, Sun, Trash2 } from "lucide-react";
+import AccountTab from "./account-tab";
 import { Sheet } from "@/components/ui/sheet";
 import { ACTIVITY_ICONS, ActivityIcon } from "@/lib/icons";
 import { useStore } from "@/lib/store";
@@ -13,6 +14,7 @@ const TABS = [
   ["apariencia", "Apariencia"],
   ["lugares", "Lugares"],
   ["tipos", "Tipos"],
+  ["cuenta", "Cuenta"],
   ["datos", "Datos"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -33,6 +35,7 @@ export default function SettingsSheet({ open, onOpenChange }: { open: boolean; o
       {tab === "apariencia" && <AppearanceTab />}
       {tab === "lugares" && <WorkplacesTab />}
       {tab === "tipos" && <TypesTab />}
+      {tab === "cuenta" && <AccountTab />}
       {tab === "datos" && <DataTab />}
     </Sheet>
   );
@@ -276,7 +279,7 @@ function DataTab() {
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm muted">En esta versión los datos se guardan solo en este dispositivo. La sincronización en la nube llega con la Fase 2.</p>
+      <p className="text-sm muted">Los datos se guardan en este dispositivo y, si iniciaste sesión, también en tu cuenta. Restaurar los datos de ejemplo borra también tus datos de la nube.</p>
       {confirm ? (
         <div className="surface flex flex-col gap-2 p-3">
           <p className="text-sm">Se borrarán tus actividades, lugares y tipos y se restaurarán los de ejemplo. ¿Continuar?</p>

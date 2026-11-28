@@ -1,3 +1,4 @@
+import { newUuid } from "./ids";
 import {
   addDays,
   addMonths,
@@ -251,8 +252,4 @@ export function formatDuration(minutes: number): string {
 
 export const isToday = (d: Date) => isSameDay(d, new Date());
 
-export function uid(): string {
-  // crypto.randomUUID no existe en contextos http sin TLS (p. ej. probar desde el teléfono por IP local).
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
+export const uid = newUuid;

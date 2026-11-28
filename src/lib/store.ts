@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { uid } from "./calendar";
 import { applyDelete, applyEdit, applyTimeChange, type EventPatch, type Scope, type TimeChange } from "./event-ops";
+import { normalizeIds } from "./ids";
 import { createSeedEvents, createSeedTypes, createSeedWorkplaces } from "./seed";
 import { persistedStateSchema } from "./validation";
 import type { ActivityType, CalendarEvent, Occurrence, Preferences, Workplace } from "./types";
@@ -155,13 +156,13 @@ export const useStore = create<State>()(
         const parsed = persistedStateSchema.safeParse(persisted);
         if (!parsed.success) return current; // datos corruptos: conservar los de fábrica
         const p = persisted as Partial<State>;
-        return {
-          ...current,
+        // Los ids antiguos ("wp-clinica", "id-…") se convierten a UUID: Postgres los exige para sincronizar.
+        const ids = normalizeIds({
           events: p.events ?? current.events,
           workplaces: p.workplaces ?? current.workplaces,
           activityTypes: p.activityTypes ?? current.activityTypes,
-          prefs: { ...defaultPrefs, ...p.prefs },
-        };
+        });
+        return { ...current, ...ids, prefs: { ...defaultPrefs, ...p.prefs } };
       },
       onRehydrateStorage: () => () => useStore.setState({ hydrated: true }),
     },
