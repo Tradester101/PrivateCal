@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "PrivateCal",
+  "short_name": "PrivateCal",
+  "description": "Agenda personal y calendario profesional",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f6fa",
+  "theme_color": "#6d5bd0",
+  "lang": "es",
+  "categories": ["productivity", "medical"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
