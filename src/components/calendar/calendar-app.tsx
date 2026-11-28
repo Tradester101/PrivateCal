@@ -207,6 +207,9 @@ function Shell({
     const s = touch.current;
     touch.current = null;
     if (!s || gesture.locked || view === "agenda") return;
+    // Si la grilla se desplaza horizontalmente (semana en teléfono), el gesto es un scroll, no un cambio de período.
+    const scroller = (e.target as HTMLElement).closest<HTMLElement>('[data-testid="time-grid"]');
+    if (scroller && scroller.scrollWidth > scroller.clientWidth + 2) return;
     const dx = e.changedTouches[0].clientX - s.x;
     const dy = e.changedTouches[0].clientY - s.y;
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) go(dx < 0 ? 1 : -1);

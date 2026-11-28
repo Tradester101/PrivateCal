@@ -34,7 +34,7 @@ export default function TimeGrid({ days, occurrences, lookups, onCreate, onOpen,
   const cleanupRef = useRef<(() => void) | null>(null);
 
   const cols = days.length;
-  const minWidth = cols > 3 ? 48 + cols * 92 : undefined;
+  const minWidth = cols > 3 ? 48 + cols * 88 : undefined;
   const template = `48px repeat(${cols}, minmax(0, 1fr))`;
 
   useEffect(() => {
