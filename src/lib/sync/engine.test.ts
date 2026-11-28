@@ -24,7 +24,7 @@ type Row = Record<string, unknown> & { id?: string };
 type Handler = { table: string; cb: (p: { eventType: string; new: Row; old: Row }) => void };
 
 class FakeSb {
-  tables: Record<string, Map<string, Row>> = { workplaces: new Map(), activity_types: new Map(), events: new Map() };
+  tables: Record<string, Map<string, Row>> = { workplaces: new Map(), activity_types: new Map(), events: new Map(), reminders: new Map() };
   prefs: Row | null = null;
   ops: string[] = [];
   handlers: Handler[] = [];
@@ -78,6 +78,7 @@ class FakeSb {
   }
 }
 
+const DEFAULT_PREFS = useStore.getState().prefs;
 const USER = "99999999-9999-4999-8999-999999999999";
 let sb: FakeSb;
 let engine: InstanceType<typeof SyncEngine> | null;
@@ -130,7 +131,7 @@ beforeEach(() => {
   mem.clear();
   sb = new FakeSb();
   engine = null;
-  useStore.setState({ ...baseState(), prefs: { themeMode: "system", palette: "proton-violet", customAccent: null, defaultView: "auto" } });
+  useStore.setState({ ...baseState(), prefs: DEFAULT_PREFS, reminders: [] });
   useSyncStatus.setState({ phase: "disabled", pending: false, error: null, lastSyncedAt: null });
 });
 afterEach(() => engine?.stop());
@@ -265,5 +266,43 @@ describe("SyncEngine", () => {
     useStore.getState().setPrefs({ themeMode: "light" });
     await e.flush();
     expect(sb.prefs).toMatchObject({ theme_mode: "light" });
+  });
+});
+
+describe("SyncEngine · recordatorios y preferencias de mensajería", () => {
+  it("sube las reglas de recordatorio después de su evento y las borra con él", async () => {
+    const e = await boot();
+    const a = ev({ id: stableId("a") });
+    useStore.setState((s) => ({ events: [...s.events, a] }));
+    useStore.getState().setEventReminders(a.id, [{ offsetMinutes: 30, channels: { app: true, whatsapp: true, sms: false }, sound: "campana" }]);
+    await e.flush();
+    const rows = [...sb.tables.reminders.values()];
+    expect(rows.map((r) => r.channel).sort()).toEqual(["app", "whatsapp"]);
+    expect(rows[0]).toMatchObject({ event_id: a.id, offset_minutes: 30, sound_key: "campana", user_id: USER });
+    expect(sb.ops.indexOf("upsert:events")).toBeLessThan(sb.ops.indexOf("upsert:reminders"));
+
+    useStore.getState().setEventReminders(a.id, [{ offsetMinutes: 30, channels: { app: true, whatsapp: false, sms: false }, sound: "campana" }]);
+    await e.flush();
+    expect([...sb.tables.reminders.values()].map((r) => r.channel)).toEqual(["app"]);
+  });
+
+  it("editar solo una ocurrencia de una serie copia los recordatorios al evento suelto", async () => {
+    const serie = ev({ id: stableId("serie"), recurrence: "FREQ=DAILY" });
+    useStore.setState((s) => ({ events: [...s.events, serie] }));
+    useStore.getState().setEventReminders(serie.id, [{ offsetMinutes: 15, channels: { app: true, whatsapp: false, sms: false }, sound: null }]);
+    const occ = { key: "k", event: serie, start: new Date(serie.start), end: new Date(serie.end), isRecurring: true };
+    useStore.getState().editOccurrence(occ, { title: "Solo hoy" } as never, "this");
+    const st = useStore.getState();
+    const detached = st.events.find((x) => x.title === "Solo hoy");
+    expect(detached).toBeTruthy();
+    expect(st.reminders.filter((r) => r.eventId === detached!.id)).toHaveLength(1);
+    expect(st.reminders.filter((r) => r.eventId === serie.id)).toHaveLength(1);
+  });
+
+  it("las preferencias de mensajería viajan en la fila de preferencias", async () => {
+    const e = await boot();
+    useStore.getState().setPrefs({ phone: "+584121234567", whatsappEnabled: true, defaultSound: "campana" });
+    await e.flush();
+    expect(sb.prefs).toMatchObject({ phone_e164: "+584121234567", whatsapp_enabled: true, default_sound: "campana", timezone: expect.any(String) });
   });
 });

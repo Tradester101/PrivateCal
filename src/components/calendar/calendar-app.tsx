@@ -20,7 +20,7 @@ import { Sheet } from "@/components/ui/sheet";
 import SettingsSheet from "@/components/settings/settings-sheet";
 import { expandOccurrences, isToday, periodTitle, periodTitleShort, shiftPeriod, viewRange } from "@/lib/calendar";
 import type { EventPatch, TimeChange } from "@/lib/event-ops";
-import { useStore } from "@/lib/store";
+import { useStore, type ReminderDraft } from "@/lib/store";
 import { ThemeSync } from "@/lib/theme";
 import type { Occurrence, ViewMode } from "@/lib/types";
 import AgendaView from "./agenda-view";
@@ -29,6 +29,7 @@ import { FilterLists, MiniCalendar } from "./filters";
 import MonthView from "./month-view";
 import { useScopeDialog } from "./scope-dialog";
 import { gesture, useLookups } from "./shared";
+import ReminderRunner from "./reminder-runner";
 import TimeGrid from "./time-grid";
 
 const VIEWS: { id: ViewMode; label: string; icon: typeof CalendarIcon; key: string }[] = [
@@ -85,6 +86,7 @@ function Shell({
   const query = useStore((s) => s.query);
   const setQuery = useStore((s) => s.setQuery);
   const addEvent = useStore((s) => s.addEvent);
+  const setEventReminders = useStore((s) => s.setEventReminders);
   const editOccurrence = useStore((s) => s.editOccurrence);
   const changeTime = useStore((s) => s.changeTime);
   const deleteOccurrence = useStore((s) => s.deleteOccurrence);
@@ -151,10 +153,10 @@ function Shell({
     [ask, changeTime],
   );
 
-  const handleSave = async (patch: EventPatch) => {
+  const handleSave = async (patch: EventPatch, drafts: ReminderDraft[]) => {
     if (!editor) return;
     if (editor.kind === "create") {
-      addEvent(patch);
+      setEventReminders(addEvent(patch), drafts);
       setEditor(null);
       return;
     }
@@ -165,7 +167,11 @@ function Shell({
       scope = await ask({ title: "Guardar cambios", description: "Esta actividad forma parte de una serie.", recurring: true });
     }
     if (!scope) return;
+    const before = new Set(useStore.getState().events.map((e) => e.id));
     editOccurrence(occ, patch, scope);
+    // "Solo esta" crea un evento suelto: los recordatorios editados son los de ese evento, no los de la serie.
+    const added = useStore.getState().events.filter((e) => !before.has(e.id));
+    for (const id of scope === "this" && added.length ? added.map((e) => e.id) : [occ.event.id]) setEventReminders(id, drafts);
     setEditor(null);
   };
 
@@ -341,6 +347,7 @@ function Shell({
         />
       )}
       {scopeNode}
+      <ReminderRunner />
       <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros" size="sm">
         <div className="pt-1"><FilterLists /></div>

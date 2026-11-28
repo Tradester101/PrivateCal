@@ -16,7 +16,8 @@ import {
   type RecurrenceSpec,
   type Weekday,
 } from "@/lib/recurrence";
-import { defaultWorkplaceId, useStore } from "@/lib/store";
+import { defaultWorkplaceId, useStore, type ReminderDraft } from "@/lib/store";
+import RemindersField, { defaultDrafts, groupReminders } from "./reminders-field";
 import type { ChecklistItem, EventStatus, Occurrence } from "@/lib/types";
 import { eventFormSchema, fieldErrors } from "@/lib/validation";
 
@@ -25,7 +26,7 @@ export type EditorTarget = { kind: "create"; start: Date } | { kind: "edit"; occ
 type Props = {
   target: EditorTarget;
   onClose: () => void;
-  onSave: (patch: EventPatch) => void;
+  onSave: (patch: EventPatch, reminders: ReminderDraft[]) => void;
   onDelete?: (occ: Occurrence) => void;
 };
 
@@ -45,6 +46,7 @@ const STATUS_OPTIONS: [EventStatus, string][] = [["scheduled", "Programada"], ["
 export default function EventEditor({ target, onClose, onSave, onDelete }: Props) {
   const workplaces = useStore((s) => s.workplaces);
   const types = useStore((s) => s.activityTypes);
+  const reminderRows = useStore((s) => s.reminders);
   const editing = target.kind === "edit" ? target.occ : null;
   const ev = editing?.event;
 
@@ -64,6 +66,7 @@ export default function EventEditor({ target, onClose, onSave, onDelete }: Props
         recurrence: fromRRule(ev.recurrence, new Date(ev.start)),
         status: ev.status,
         checklist: ev.checklist,
+        reminders: groupReminders(reminderRows.filter((r) => r.eventId === ev.id)),
       };
     }
     const start = target.kind === "create" ? target.start : new Date();
@@ -80,6 +83,7 @@ export default function EventEditor({ target, onClose, onSave, onDelete }: Props
       recurrence: NO_RECURRENCE,
       status: "scheduled" as EventStatus,
       checklist: [] as ChecklistItem[],
+      reminders: defaultDrafts(type?.defaultChannels),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -88,14 +92,17 @@ export default function EventEditor({ target, onClose, onSave, onDelete }: Props
   const [endTouched, setEndTouched] = useState(!!editing);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [newItem, setNewItem] = useState("");
+  const [remindersTouched, setRemindersTouched] = useState(!!editing);
   const set = <K extends keyof typeof init>(key: K, value: (typeof init)[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setRec = (patch: Partial<RecurrenceSpec>) => set("recurrence", { ...form.recurrence, ...patch });
 
   const pickType = (id: string) => {
     setForm((f) => {
       const t = types.find((x) => x.id === id);
-      if (!t || endTouched || f.allDay) return { ...f, activityTypeId: id };
-      return { ...f, activityTypeId: id, end: toLocalInput(addMinutes(fromLocalInput(f.start), t.defaultDurationMin)) };
+      // Mientras no se hayan tocado, los recordatorios siguen los canales por defecto del tipo.
+      const reminders = remindersTouched || !t ? f.reminders : defaultDrafts(t.defaultChannels);
+      if (!t || endTouched || f.allDay) return { ...f, activityTypeId: id, reminders };
+      return { ...f, activityTypeId: id, reminders, end: toLocalInput(addMinutes(fromLocalInput(f.start), t.defaultDurationMin)) };
     });
   };
 
@@ -149,7 +156,7 @@ export default function EventEditor({ target, onClose, onSave, onDelete }: Props
       recurrence: toRRule(form.recurrence, v.start),
       checklist: v.checklist,
       status: v.status,
-    });
+    }, form.reminders.filter((d) => d.channels.app || d.channels.whatsapp || d.channels.sms));
   };
 
   const activeWorkplaces = workplaces.filter((w) => !w.archived || w.id === form.workplaceId);
@@ -392,6 +399,16 @@ export default function EventEditor({ target, onClose, onSave, onDelete }: Props
               <Plus size={16} />
             </button>
           </div>
+        </Field>
+
+        <Field label="Recordatorios">
+          <RemindersField
+            value={form.reminders}
+            onChange={(v) => {
+              setRemindersTouched(true);
+              set("reminders", v);
+            }}
+          />
         </Field>
 
         {editing && (

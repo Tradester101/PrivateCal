@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, Check, Monitor, Moon, Plus, Star, Sun, Trash2 } from "lucide-react";
 import AccountTab from "./account-tab";
+import RemindersTab from "./reminders-tab";
 import { Sheet } from "@/components/ui/sheet";
 import { ACTIVITY_ICONS, ActivityIcon } from "@/lib/icons";
 import { useStore } from "@/lib/store";
@@ -14,6 +15,7 @@ const TABS = [
   ["apariencia", "Apariencia"],
   ["lugares", "Lugares"],
   ["tipos", "Tipos"],
+  ["avisos", "Recordatorios"],
   ["cuenta", "Cuenta"],
   ["datos", "Datos"],
 ] as const;
@@ -35,6 +37,7 @@ export default function SettingsSheet({ open, onOpenChange }: { open: boolean; o
       {tab === "apariencia" && <AppearanceTab />}
       {tab === "lugares" && <WorkplacesTab />}
       {tab === "tipos" && <TypesTab />}
+      {tab === "avisos" && <RemindersTab />}
       {tab === "cuenta" && <AccountTab />}
       {tab === "datos" && <DataTab />}
     </Sheet>

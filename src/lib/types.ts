@@ -56,12 +56,34 @@ export type CalendarEvent = {
   updatedAt: string;
 };
 
+/** Regla de recordatorio: "avisar `offsetMinutes` antes por este canal". Una fila por canal (igual que en la base). */
+export type Reminder = {
+  id: string;
+  eventId: string;
+  offsetMinutes: number;
+  channel: ReminderChannel;
+  /** Clave de sonido (integrado o "custom"); null = el del tipo de actividad o el global. */
+  sound: string | null;
+};
+
 export type Preferences = {
   themeMode: ThemeMode;
   palette: PaletteId;
   /** Color de acento personalizado #RRGGBB; null usa el de la paleta. */
   customAccent: string | null;
   defaultView: DefaultView;
+  /** Sonido global de recordatorios: clave de /public/sounds o "custom". */
+  defaultSound: string;
+  /** Ruta del audio propio en Supabase Storage (`<user_id>/custom.mp3`), o null. */
+  customSoundPath: string | null;
+  /** Teléfono en formato E.164 (+584121234567) para WhatsApp/SMS. Vacío = sin configurar. */
+  phone: string;
+  whatsappEnabled: boolean;
+  smsEnabled: boolean;
+  /** Plantilla con {{titulo}} {{tipo}} {{lugar}} {{hora}} {{fecha}}. */
+  messageTemplate: string;
+  /** Zona horaria IANA con la que se formatean hora y fecha en los mensajes. */
+  timezone: string;
 };
 
 /** Una aparición concreta de un evento (expande las recurrencias). */

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ActivityType, CalendarEvent, Preferences, Workplace } from "../types";
+import type { ActivityType, CalendarEvent, Preferences, Reminder, Workplace } from "../types";
 
 const iso = (v: string) => new Date(v).toISOString();
 const ts = z.string().refine((v) => !Number.isNaN(new Date(v).getTime()), "fecha inválida");
@@ -45,6 +45,14 @@ export const eventRowSchema = z.object({
   updated_at: ts,
 });
 
+export const reminderRowSchema = z.object({
+  id: z.uuid(),
+  event_id: z.uuid(),
+  offset_minutes: z.number().int().min(0).max(10080),
+  channel: z.enum(["app", "whatsapp", "sms"]),
+  sound_key: z.string().nullable(),
+});
+
 export const prefsRowSchema = z.object({
   theme_mode: z.enum(["system", "light", "dark"]).catch("system"),
   color_palette: z
@@ -52,6 +60,13 @@ export const prefsRowSchema = z.object({
     .catch("proton-violet"),
   custom_accent: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable().catch(null),
   default_view: z.enum(["day", "three", "week", "month", "agenda", "auto"]).catch("auto"),
+  default_sound: z.string().catch("minimal"),
+  custom_sound_url: z.string().nullable().catch(null),
+  phone_e164: z.string().nullable().catch(null),
+  whatsapp_enabled: z.boolean().catch(false),
+  sms_enabled: z.boolean().catch(false),
+  message_template: z.string().catch(""),
+  timezone: z.string().catch(""),
 });
 
 /* ---------- Fila → modelo local ---------- */
@@ -94,11 +109,27 @@ export const rowToEvent = (r: z.infer<typeof eventRowSchema>): CalendarEvent => 
   updatedAt: iso(r.updated_at),
 });
 
-export const rowToPrefs = (r: z.infer<typeof prefsRowSchema>): Preferences => ({
+export const rowToReminder = (r: z.infer<typeof reminderRowSchema>): Reminder => ({
+  id: r.id,
+  eventId: r.event_id,
+  offsetMinutes: r.offset_minutes,
+  channel: r.channel,
+  sound: r.sound_key,
+});
+
+/** Los campos vacíos conservan el valor local (plantilla y zona horaria nunca deben quedar en blanco). */
+export const rowToPrefs = (r: z.infer<typeof prefsRowSchema>, local: Preferences): Preferences => ({
   themeMode: r.theme_mode,
   palette: r.color_palette,
   customAccent: r.custom_accent,
   defaultView: r.default_view,
+  defaultSound: r.default_sound || local.defaultSound,
+  customSoundPath: r.custom_sound_url,
+  phone: r.phone_e164 ?? "",
+  whatsappEnabled: r.whatsapp_enabled,
+  smsEnabled: r.sms_enabled,
+  messageTemplate: r.message_template || local.messageTemplate,
+  timezone: r.timezone || local.timezone,
 });
 
 /* ---------- Modelo local → carga útil para upsert ----------
@@ -138,11 +169,26 @@ export const eventPayload = (e: CalendarEvent) => ({
   status: e.status,
 });
 
+export const reminderPayload = (r: Reminder) => ({
+  id: r.id,
+  event_id: r.eventId,
+  offset_minutes: r.offsetMinutes,
+  channel: r.channel,
+  sound_key: r.sound,
+});
+
 export const prefsPayload = (p: Preferences) => ({
   theme_mode: p.themeMode,
   color_palette: p.palette,
   custom_accent: p.customAccent,
   default_view: p.defaultView,
+  default_sound: p.defaultSound,
+  custom_sound_url: p.customSoundPath,
+  phone_e164: p.phone || null,
+  whatsapp_enabled: p.whatsappEnabled,
+  sms_enabled: p.smsEnabled,
+  message_template: p.messageTemplate,
+  timezone: p.timezone,
 });
 
 /** Huella estable de una carga útil (el orden de claves es fijo porque lo construyen las funciones de arriba). */

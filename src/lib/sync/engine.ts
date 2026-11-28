@@ -11,24 +11,27 @@ import {
   keyOf,
   prefsPayload,
   prefsRowSchema,
+  reminderPayload,
+  reminderRowSchema,
   rowToActivityType,
   rowToEvent,
   rowToPrefs,
+  rowToReminder,
   rowToWorkplace,
   workplacePayload,
   workplaceRowSchema,
 } from "./mappers";
 import { useSyncStatus } from "./status";
 
-type TableName = "workplaces" | "activity_types" | "events";
+type TableName = "workplaces" | "activity_types" | "events" | "reminders";
 type Item = { id: string };
 
 /** Huellas de lo último que sabemos que está en la nube (id → huella). Se guarda por usuario en este dispositivo. */
-type Synced = { workplaces: Record<string, string>; activity_types: Record<string, string>; events: Record<string, string>; prefs: string | null };
+type Synced = { workplaces: Record<string, string>; activity_types: Record<string, string>; events: Record<string, string>; reminders: Record<string, string>; prefs: string | null };
 
 type Spec = {
   table: TableName;
-  stateKey: "workplaces" | "activityTypes" | "events";
+  stateKey: "workplaces" | "activityTypes" | "events" | "reminders";
   parse: (row: unknown) => Item | null;
   payload: (item: Item) => object;
   /** Elementos que nunca se suben (datos de ejemplo sin tocar). */
@@ -80,6 +83,15 @@ const SPECS: Spec[] = [
     payload: eventPayload,
     exclude: isUntouchedSeedEvent,
   }),
+  spec({
+    table: "reminders",
+    stateKey: "reminders",
+    parse: (r) => {
+      const p = reminderRowSchema.safeParse(r);
+      return p.success ? rowToReminder(p.data) : null;
+    },
+    payload: reminderPayload,
+  }),
 ];
 
 const SEED_CATALOG_IDS = new Set(
@@ -88,7 +100,7 @@ const SEED_CATALOG_IDS = new Set(
   ),
 );
 
-const emptySynced = (): Synced => ({ workplaces: {}, activity_types: {}, events: {}, prefs: null });
+const emptySynced = (): Synced => ({ workplaces: {}, activity_types: {}, events: {}, reminders: {}, prefs: null });
 const storageKey = (userId: string) => `privatecal-sync-v1:${userId}`;
 const fp = (payload: object) => fingerprint(keyOf(payload));
 const chunks = <T,>(list: T[], size: number): T[][] => {
@@ -227,17 +239,18 @@ export class SyncEngine {
   }
 
   private async reconcile(): Promise<void> {
-    const [wp, at, ev, prefsRes] = await Promise.all([
+    const [wp, at, ev, rm, prefsRes] = await Promise.all([
       this.selectAll("workplaces"),
       this.selectAll("activity_types"),
       this.selectAll("events"),
+      this.selectAll("reminders"),
       this.sb.from("user_preferences").select("*").eq("user_id", this.userId).maybeSingle(),
     ]);
     if (prefsRes.error) fail(prefsRes.error);
     if (this.stopped) return;
 
-    const remoteByTable: Record<TableName, Item[]> = { workplaces: [], activity_types: [], events: [] };
-    const raw: Record<TableName, unknown[]> = { workplaces: wp, activity_types: at, events: ev };
+    const remoteByTable: Record<TableName, Item[]> = { workplaces: [], activity_types: [], events: [], reminders: [] };
+    const raw: Record<TableName, unknown[]> = { workplaces: wp, activity_types: at, events: ev, reminders: rm };
     for (const s of SPECS) {
       for (const r of raw[s.table]) {
         const item = s.parse(r);
@@ -265,10 +278,14 @@ export class SyncEngine {
         : e,
     );
 
+    // Recordatorios sin evento (p. ej. de un evento de ejemplo retirado) no se conservan.
+    const evIds = new Set((patch.events as Item[]).map((i) => i.id));
+    patch.reminders = (patch.reminders as { eventId: string }[]).filter((r) => evIds.has(r.eventId));
+
     const parsedPrefs = prefsRowSchema.safeParse(prefsRes.data);
     if (parsedPrefs.success) {
-      const remote = rowToPrefs(parsedPrefs.data);
       const local = useStore.getState().prefs;
+      const remote = rowToPrefs(parsedPrefs.data, local);
       const known = this.synced.prefs;
       const dirty = known !== null && fp(prefsPayload(local)) !== known;
       if (!dirty) {
@@ -409,9 +426,9 @@ export class SyncEngine {
       if (p.eventType === "DELETE") return;
       const parsed = prefsRowSchema.safeParse(p.new);
       if (!parsed.success) return;
-      const remote = rowToPrefs(parsed.data);
-      const remoteFp = fp(prefsPayload(remote));
       const local = useStore.getState().prefs;
+      const remote = rowToPrefs(parsed.data, local);
+      const remoteFp = fp(prefsPayload(remote));
       if (remoteFp === this.synced.prefs) return;
       if (this.synced.prefs !== null && fp(prefsPayload(local)) !== this.synced.prefs) return; // cambio local pendiente
       this.synced.prefs = remoteFp;

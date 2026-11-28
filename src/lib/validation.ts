@@ -48,6 +48,11 @@ export const activityTypeFormSchema = z.object({
 
 export const accentSchema = hex;
 
+/** Teléfono internacional E.164: "+" y 8–15 dígitos, sin ceros iniciales. */
+export const e164Schema = z.string().trim().regex(/^\+[1-9]\d{7,14}$/, "Usa el formato internacional, p. ej. +584121234567");
+
+export const messageTemplateSchema = z.string().trim().min(1, "La plantilla no puede estar vacía").max(500, "Máximo 500 caracteres");
+
 /** Estructura mínima esperada del estado persistido; protege contra datos corruptos en localStorage. */
 export const persistedStateSchema = z.object({
   events: z.array(z.object({ id: z.string(), title: z.string(), start: z.string(), end: z.string() }).loose()),
