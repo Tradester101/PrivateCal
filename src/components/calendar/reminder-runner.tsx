@@ -7,6 +7,7 @@ import { playSound, resolveSoundKey } from "@/lib/sounds";
 import { useStore } from "@/lib/store";
 import { getCustomSoundUrl } from "@/lib/supabase/sounds";
 import { formatTimeRange } from "@/lib/calendar";
+import { isNativeApp } from "@/lib/native/local-notifications";
 
 type Toast = { id: string; title: string; body: string };
 
@@ -24,6 +25,7 @@ function loadFired(): string[] {
 }
 
 export async function showSystemNotification(title: string, body: string, tag: string): Promise<void> {
+  if (isNativeApp()) return; // en el APK avisa la notificación nativa programada
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   const options: NotificationOptions = { body, tag, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", silent: true };
   try {

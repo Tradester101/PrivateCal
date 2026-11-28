@@ -24,7 +24,7 @@ function browserTimezone(): string {
 /** Cómo se define un recordatorio en la interfaz: un desfase con los canales que lo reciben. */
 export type ReminderDraft = { offsetMinutes: number; channels: Record<ReminderChannel, boolean>; sound: string | null };
 
-const defaultPrefs: Preferences = {
+export const defaultPrefs: Preferences = {
   themeMode: "system",
   palette: "proton-violet",
   customAccent: null,

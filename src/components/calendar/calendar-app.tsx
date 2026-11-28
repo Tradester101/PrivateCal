@@ -30,6 +30,7 @@ import MonthView from "./month-view";
 import { useScopeDialog } from "./scope-dialog";
 import { gesture, useLookups } from "./shared";
 import ReminderRunner from "./reminder-runner";
+import NativeBridge from "@/components/pwa/native-bridge";
 import TimeGrid from "./time-grid";
 
 const VIEWS: { id: ViewMode; label: string; icon: typeof CalendarIcon; key: string }[] = [
@@ -348,6 +349,7 @@ function Shell({
       )}
       {scopeNode}
       <ReminderRunner />
+      <NativeBridge />
       <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtros" size="sm">
         <div className="pt-1"><FilterLists /></div>

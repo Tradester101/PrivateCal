@@ -10,7 +10,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test && npm run test:db",
-    "test:db": "node supabase/tests/migrations.test.mjs"
+    "test:db": "node supabase/tests/migrations.test.mjs",
+    "cap:sounds": "node scripts/copy-native-sounds.mjs",
+    "cap:sync": "cap sync android && node scripts/copy-native-sounds.mjs",
+    "cap:open": "cap open android",
+    "apk:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug"
   },
   "engines": {
     "node": ">=20.9.0"
